@@ -1,0 +1,6 @@
+/* رواق · ملف التنسيقات الرئيسي — الترتيب مهم ولا يتغير إلا باتفاق */
+@import "./ui/tokens.css";
+@import "./ui/base.css";
+@import "./ui/components.css";
+@import "./public/public.css";  /* الشخص الأول */
+@import "./erp/erp.css";        /* الشخص الثاني */

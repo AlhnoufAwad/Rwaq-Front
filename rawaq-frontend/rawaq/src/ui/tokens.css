@@ -1,0 +1,52 @@
+/* رواق · tokens.css
+   الألوان والخطوط والمقاسات. ممنوع كتابة لون أو مقاس مباشرة في الشاشات؛ استخدم المتغيرات.
+   المالك: مشترك — أي تعديل هنا يتفق عليه الشخصان قبل الدمج. */
+
+/* ── لوحة الألوان الرسمية ──────────────────────────
+   Soot       #2D3536  النص والعناوين والأزرار الأساسية
+   Moss       #697C70  العناوين الفرعية والتمييز الهادئ
+   Eucalyptus #98AA9D  الزخارف والحدود المميزة
+   Mist       #B3C9D6  المعلومات، والتمييز في الوضع الداكن
+   Plaster    #F2EFE2  الخلفية
+   ─────────────────────────────────────────────── */
+
+:root{--bg:#F2EFE2; --surface:#FAF9F3; --soft:#E7E8DD; --ink:#2D3536; --muted:#55625B; --line:#D8DDD3;
+  --accent:#2D3536; --accent-ink:#F2EFE2; --gold:#697C70; --danger:#B42318; --ok:#2F6B4A;
+  --navy-1:#3E4A4B; --navy-2:#2D3536; --navy-3:#2D3536; --gray-1:#8A968E; --hl:#2D3536;
+  --cerulean:#B3C9D6; --cream:#F2EFE2; --hd:#2D3536; --field:#FCFBF6; --cer-ink:#4E6B7D;
+  --h2:#2D3536; --h3:#697C70; --cream-card:#F7F5EC; --euc:#98AA9D; --moss:#697C70; --mist:#B3C9D6; --cer-soft:#E4ECF0; --soil:#697C70; --soil-t:#697C70;
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%232D3536' stroke-opacity='.07' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate%2845 32 32%29'/%3E%3Cpath d='M0 32h9M55 32h9M32 0v9M32 55v9'/%3E%3C/g%3E%3C/svg%3E"); --pattern-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23F2EFE2' stroke-opacity='.07' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate%2845 32 32%29'/%3E%3Cpath d='M0 32h9M55 32h9M32 0v9M32 55v9'/%3E%3C/g%3E%3C/svg%3E"); --ornament:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='12' viewBox='0 0 140 12'%3E%3Cpath d='M0 6h58M82 6h58' stroke='%2398AA9D' stroke-width='1'/%3E%3Cpath d='M70 0l6 6-6 6-6-6z' fill='%2398AA9D'/%3E%3Cpath d='M58 6l3-3 3 3-3 3z M76 6l3-3 3 3-3 3z' fill='%2398AA9D' fill-opacity='.6'/%3E%3C/svg%3E");
+  --shadow-1:0 1px 2px rgba(45,53,54,.05),0 6px 18px -10px rgba(45,53,54,.20);
+  --shadow-2:0 2px 4px rgba(45,53,54,.06),0 18px 36px -16px rgba(45,53,54,.32);
+  --display:"Amiri","IBM Plex Sans Arabic",serif;
+  --brand-font:"Reem Kufi","Amiri",serif;
+  --body:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --r:10px;}
+
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#1C2223; --surface:#252E2F; --soft:#2F3A3B; --ink:#F2EFE2; --muted:#B4C0B8; --line:#697C70;
+  --accent:#B3C9D6; --accent-ink:#2D3536; --gold:#B3C9D6; --danger:#F07A6A; --ok:#7FC79E;
+  --navy-1:#4A5A50; --navy-2:#2D3536; --navy-3:#2D3536; --gray-1:#8A968E; --hl:#B3C9D6;
+  --cerulean:#B3C9D6; --cream:#F2EFE2; --hd:#F2EFE2; --field:#283233; --cer-ink:#B3C9D6;
+  --h2:#F2EFE2; --h3:#C9D3CC; --cream-card:#2A3436; --cer-soft:#24303A; --soil:#697C70; --soil-t:#B3C9D6;
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23F2EFE2' stroke-opacity='.035' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate%2845 32 32%29'/%3E%3Cpath d='M0 32h9M55 32h9M32 0v9M32 55v9'/%3E%3C/g%3E%3C/svg%3E");
+  --shadow-1:0 1px 2px rgba(0,0,0,.3),0 8px 20px -10px rgba(0,0,0,.6);
+  --shadow-2:0 2px 4px rgba(0,0,0,.35),0 20px 40px -16px rgba(0,0,0,.75); color-scheme:dark}
+}
+
+:root[data-theme="dark"]{--bg:#1C2223; --surface:#252E2F; --soft:#2F3A3B; --ink:#F2EFE2; --muted:#B4C0B8; --line:#697C70;
+  --accent:#B3C9D6; --accent-ink:#2D3536; --gold:#B3C9D6; --danger:#F07A6A; --ok:#7FC79E;
+  --navy-1:#4A5A50; --navy-2:#2D3536; --navy-3:#2D3536; --gray-1:#8A968E; --hl:#B3C9D6;
+  --cerulean:#B3C9D6; --cream:#F2EFE2; --hd:#F2EFE2; --field:#283233; --cer-ink:#B3C9D6;
+  --h2:#F2EFE2; --h3:#C9D3CC; --cream-card:#2A3436; --cer-soft:#24303A; --soil:#697C70; --soil-t:#B3C9D6;
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23F2EFE2' stroke-opacity='.035' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate%2845 32 32%29'/%3E%3Cpath d='M0 32h9M55 32h9M32 0v9M32 55v9'/%3E%3C/g%3E%3C/svg%3E");
+  --shadow-1:0 1px 2px rgba(0,0,0,.3),0 8px 20px -10px rgba(0,0,0,.6);
+  --shadow-2:0 2px 4px rgba(0,0,0,.35),0 20px 40px -16px rgba(0,0,0,.75); color-scheme:dark}
+
+/* ── مقاسات موحّدة (للشاشات الجديدة) ─────────────── */
+:root{
+  --fs-xs:12px; --fs-sm:13.5px; --fs-md:15px; --fs-lg:19px; --fs-xl:28px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:40px;
+  --r-sm:8px; --r-pill:99px;
+  /* نقاط الكسر: 768px (تابلت) و 480px (جوال) — اكتبها رقماً داخل @media */
+}

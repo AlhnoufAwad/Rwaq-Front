@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رواق · دليل المكونات</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap">
+<link rel="stylesheet" href="./ui.css">
+<style>
+  /* تنسيق صفحة الدليل نفسها فقط */
+  .g-sec{margin-block:32px}
+  .g-sec>h2{margin-bottom:6px}
+  .g-sec>p{color:var(--muted);margin-bottom:14px;font-size:var(--fs-sm)}
+  .g-row{display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center}
+  .g-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-3)}
+  .g-sw div{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface);font-size:var(--fs-xs)}
+  .g-sw i{display:block;height:64px}
+  .g-sw span{display:block;padding:8px 10px}
+  .g-sw code{color:var(--muted)}
+  code.g{background:var(--soft);padding:1px 6px;border-radius:6px;font-size:12px;direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand">رواق <small>دليل المكونات</small></span>
+    <nav class="nav">
+      <button class="btn ghost" aria-current="true">المكونات</button>
+      <button class="btn ghost">الألوان</button>
+      <button class="btn primary">سجّل جمعيتك</button>
+      <label class="lang-wrap" data-notr>
+        <select id="lang-sel" class="lang-sel" aria-label="اللغة">
+          <option value="ar">العربية</option><option value="en">English</option><option value="zh">中文</option><option value="es">Español</option>
+        </select>
+      </label>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="head-row">
+    <div>
+      <p class="eyebrow">مشترك بين الفريق</p>
+      <h1>دليل المكونات</h1>
+      <p class="lead">كل عنصر هنا يُستخدم في الواجهة العامة والنظام الداخلي. لا تنشئ نسخة جديدة منه في شاشتك؛ استخدمه كما هو، وإذا احتجت تعديله فاتفق مع زميلك أولاً.</p>
+    </div>
+  </div>
+
+  <section class="g-sec">
+    <h2>الألوان</h2>
+    <p>من <code class="g">tokens.css</code>. استخدم المتغير وليس اللون مباشرة.</p>
+    <div class="g-sw">
+      <div><i style="background:#2D3536"></i><span><b>Soot</b> <code>--ink</code></span></div>
+      <div><i style="background:#697C70"></i><span><b>Moss</b> <code>--moss</code></span></div>
+      <div><i style="background:#98AA9D"></i><span><b>Eucalyptus</b> <code>--euc</code></span></div>
+      <div><i style="background:#B3C9D6"></i><span><b>Mist</b> <code>--mist</code></span></div>
+      <div><i style="background:#F2EFE2"></i><span><b>Plaster</b> <code>--bg</code></span></div>
+      <div><i style="background:var(--surface)"></i><span><b>السطح</b> <code>--surface</code></span></div>
+      <div><i style="background:var(--ok)"></i><span><b>نجاح</b> <code>--ok</code></span></div>
+      <div><i style="background:var(--danger)"></i><span><b>خطأ</b> <code>--danger</code></span></div>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>الأزرار</h2>
+    <p><code class="g">.btn</code> مع <code class="g">.primary</code> أو <code class="g">.gold</code> أو <code class="g">.ghost</code> أو <code class="g">.danger</code>، وللحجم الصغير <code class="g">.sm</code>.</p>
+    <div class="g-row">
+      <button class="btn primary">حفظ</button>
+      <button class="btn">إلغاء</button>
+      <button class="btn gold">سجّل جمعيتك</button>
+      <button class="btn ghost">رجوع</button>
+      <button class="btn danger">حذف</button>
+      <button class="btn sm">صغير</button>
+      <button class="btn" disabled>معطّل</button>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>الحقول والنماذج</h2>
+    <p><code class="g">.field</code> لكل حقل، و<code class="g">.row2</code> لحقلين في صف، و<code class="g">.hint</code> للمساعدة و<code class="g">.err</code> للخطأ.</p>
+    <div class="panel" style="padding:var(--sp-4);display:grid;gap:var(--sp-3);max-width:640px">
+      <div class="row2">
+        <div class="field"><label for="g1">اسم الجمعية</label><input id="g1" class="input" placeholder="مثال: جمعية البر"><span class="hint">كما في الترخيص</span></div>
+        <div class="field"><label for="g2">المدينة</label><select id="g2" class="input"><option>المدينة المنورة</option><option>الرياض</option></select></div>
+      </div>
+      <div class="field"><label for="g3">نص الخطاب</label><textarea id="g3" class="input letter-ta" rows="4" placeholder="اكتب نص الخطاب هنا"></textarea><span class="err">هذا الحقل مطلوب</span></div>
+      <label class="check"><input type="checkbox" checked> أوافق على الشروط والأحكام</label>
+      <div class="savebar" style="margin:0 calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4))"><button class="btn primary">حفظ</button><button class="btn ghost">إلغاء</button><span class="ok-msg">تم الحفظ</span></div>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>البطاقات والشارات</h2>
+    <p><code class="g">.grid</code> يرتّب البطاقات تلقائياً، و<code class="g">.chip</code> للوسوم، و<code class="g">.badge</code> للعدّاد.</p>
+    <div class="grid">
+      <article class="card" style="padding:var(--sp-4);gap:var(--sp-2)">
+        <h3>مشروع السلة الغذائية</h3>
+        <p class="muted">توزيع سلال غذائية على 300 أسرة.</p>
+        <div class="chips"><span class="chip">اجتماعي</span><span class="chip">قيد التنفيذ</span></div>
+      </article>
+      <article class="card" style="padding:var(--sp-4);gap:var(--sp-2)">
+        <h3>المحادثة <span class="badge">3</span></h3>
+        <p class="muted">رسائل غير مقروءة من الفريق.</p>
+        <div class="chips"><span class="chip">داخلي</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>الإحصائيات</h2>
+    <p><code class="g">.stats</code> و<code class="g">.stat</code>. المبالغ دائماً داخل <code class="g">&lt;bdi&gt;</code>.</p>
+    <div class="stats">
+      <div class="stat"><b><bdi>333,700 ر.س</bdi></b><span>الرصيد</span></div>
+      <div class="stat"><b>12</b><span>مشروع</span></div>
+      <div class="stat"><b>77.5</b><span>ساعة تطوع</span></div>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>الجدول مع التصدير</h2>
+    <p>كل جدول داخل <code class="g">.tbl-wrap</code>، والأرقام بخلية <code class="g">td.num</code>. زر Excel عليه <code class="g">data-xlsx</code>، وزر PDF يُضاف تلقائياً بجانبه.</p>
+    <div class="sec-title" style="margin-bottom:var(--sp-2)"><h4>الإيرادات</h4><div class="g-row"><button class="btn sm" data-xlsx="fin">تصدير Excel</button></div></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead>
+        <tbody>
+          <tr><td>5 ديسمبر 2026</td><td>تبرع عام</td><td class="num"><bdi>12,500 ر.س</bdi></td></tr>
+          <tr><td>1 ديسمبر 2026</td><td>اشتراكات الأعضاء</td><td class="num"><bdi>3,200 ر.س</bdi></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>التنبيهات والحالات الفارغة</h2>
+    <div style="display:grid;gap:var(--sp-3)">
+      <div class="notice"><b>وضع المعاينة:</b> البيانات أمثلة ولا تُحفظ.</div>
+      <div class="empty"><h3>لا توجد مشاريع بعد</h3><p>ابدأ بإضافة أول مشروع للجمعية.</p></div>
+      <div class="g-row"><button class="btn" id="g-toast">اعرض تنبيهاً سفلياً</button></div>
+    </div>
+  </section>
+
+  <section class="g-sec">
+    <h2>البيانات المختصرة</h2>
+    <p><code class="g">.kv</code> لعرض حقل وقيمته.</p>
+    <dl class="kv panel" style="padding:var(--sp-4);margin:0">
+      <dt>رقم الترخيص</dt><dd>1093</dd>
+      <dt>النطاق</dt><dd data-notr>birr-madinah.rawaq.sa</dd>
+      <dt>الحالة</dt><dd>موثّقة</dd>
+    </dl>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden role="status"></div>
+
+<!-- RAWAQ:GALLERY — يُستبدل تلقائياً بملفات GALLERY في src/order.js -->
+</body>
+</html>

@@ -1,0 +1,4 @@
+/* رواق · التنسيقات المشتركة فقط (تستخدمها صفحة دليل المكونات) */
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";
