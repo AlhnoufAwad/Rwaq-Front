@@ -16,6 +16,7 @@ function startChat(){ const s=mySite(); if(isDemoish()||!s||chatFor===s._id) ret
 function afterChat(){ if(state.view==="dash"&&state.dtab==="chat"){ paintChat(); } else softRefresh(); }
 async function sendChat(text,file){ const s=mySite(); const m={id:rid(),room:state.chatRoom||"general",by:meId(),at:nowIso(),text,file:file||null};
   state.chat.push(m); setChatRead(m.room);
+  if(API.enabled){ try{ await OrgApi.sendChat(m); return true; }catch(e){ state.chat=state.chat.filter(x=>x.id!==m.id); toast(e&&e.message||"تعذّر الإرسال"); return false; } }
   if(!isDemoish()){ if(!(await loadOrgKey(s))){ toast("صلاحيتك بانتظار التفعيل"); return false; }
     state.chatMine=(state.chatMine||[]).concat([m]).slice(-300);
     try{ await db.doc("orgchat/"+state.uid).set({org:s._id,at:m.at,enc:await encOrg({msgs:state.chatMine})}); apiOk(); }catch(_){ apiFail(); toast("تعذّر الإرسال"); return false; } }

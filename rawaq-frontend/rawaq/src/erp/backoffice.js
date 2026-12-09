@@ -6,7 +6,7 @@ const PAY_METHODS=["تحويل بنكي","بطاقة","نقدي","شيك"];
 const PJ_STATUS=["مخطط","قيد التنفيذ","مكتمل","متوقف"];
 const MEET_TYPES=["مجلس الإدارة","الجمعية العمومية"];
 const MONTHS=["ينا","فبر","مار","أبر","ماي","يون","يول","أغس","سبت","أكت","نوف","ديس"];
-const erpBlank=()=>({fin:{tx:[],opening:{amount:0,date:"",bank:""}},people:{members:[],vols:[]},proj:{items:{}},meet:{list:[]},cfg:{setupDone:false}});
+const erpBlank=()=>({fin:{tx:[],opening:{amount:0,date:"",bank:""}},people:{members:[],vols:[]},proj:{items:{},list:[]},meet:{list:[]},cfg:{setupDone:false},donors:{list:[]}});
 state.erp=erpBlank(); state.dtab="over"; state.erpForm=null; state.confirmErp=null; state.fy=""; state.fcat=""; state.fpj=""; state.fcp=""; state.fm=""; state.ffrom=""; state.fto="";
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sar=n=>`${(Number(n)||0).toLocaleString("en-US",{maximumFractionDigits:2})} ر.س`;
@@ -30,17 +30,19 @@ async function saveSite(s, mutate){
 }
 const delBtn=path=>`<button type="button" class="btn sm ghost danger" data-erpdel="${esc(path)}">${state.confirmErp===path?"تأكيد الحذف":"حذف"}</button>`;
 function erpKpis(s){
+  if(Fin.remote&&(Fin.ensure(),Fin.status!=="ready")) return Fin.status==="error"?Fin.gate():`<div class="kpis" aria-busy="true">${"<div class='kpi skel-kpi'></div>".repeat(6)}</div>`;
   const F=state.erp.fin.tx, y=thisYear(), yr=F.filter(t=>(t.date||"").startsWith(y));
   const bal=(Number((state.erp.fin.opening||{}).amount)||0)+sumTx(F,"in")-sumTx(F,"out");
   const act=state.erp.people.members.filter(m=>String(m.paidYear||"")>=y).length;
   const hrs=state.erp.people.vols.reduce((a,v)=>a+(Number(v.hours)||0),0);
   const run=(s.programs||[]).filter(p=>p.title&&p.status==="قيد التنفيذ").length;
   const tile=(tab,v,l,cls="")=>`<button type="button" class="kpi ${cls}" data-dtab="${tab}"><b>${v}</b><span>${l}</span></button>`;
-  return `<div class="kpis">${tile("fin",sar(bal),"الرصيد الحالي",bal<0?"neg":"")}${tile("fin",sar(sumTx(yr,"in")),`إيرادات ${y}`)}${tile("fin",sar(sumTx(yr,"out")),`مصروفات ${y}`)}
+  return `<div class="kpis">${tile("fin",sar(bal),"الرصيد الحالي"+((state.erp.fin.opening||{}).amount?"":" · بدون رصيد افتتاحي"),bal<0?"neg":"")}${tile("fin",sar(sumTx(yr,"in")),`إيرادات ${y}`)}${tile("fin",sar(sumTx(yr,"out")),`مصروفات ${y}`)}
     ${tile("people",act,"عضو اشتراكه ساري")}${tile("people",num(hrs),"ساعة تطوع")}${tile("proj",run,"مشروع قيد التنفيذ")}</div>
     <div class="cta-row" style="margin:-4px 0 16px"><span class="muted" style="font-size:13.5px">ملف واحد فيه التقرير المالي والعمليات والمشاريع والأعضاء والمتطوعون والاجتماعات.</span>${can("fin")?`<div class="chips"><button class="btn" data-swopen>⚙ إعداد النظام الداخلي</button><button class="btn" data-xlsx="all">تصدير كل البيانات (Excel)</button></div>`:""}</div>`;
 }
 function viewFin(s){
+  const gate=Fin.gate(); if(gate) return gate;
   const F=state.erp.fin.tx;
   const years=[...new Set(F.map(t=>(t.date||"").slice(0,4)).filter(Boolean).concat([thisYear()]))].sort().reverse();
   const y=years.includes(state.fy)?state.fy:years[0];
@@ -51,25 +53,26 @@ function viewFin(s){
   const mx=Math.max(1,...byM.flat());
   const cats=(type,list)=>{ const v=list.map(c=>[c,yr.filter(t=>t.type===type&&t.cat===c).reduce((a,t)=>a+(+t.amount||0),0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]); const m=Math.max(1,...v.map(x=>x[1]));
     return v.length?v.map(([c,a])=>`<div class="cbar"><span>${esc(c)}</span><span class="t"><i style="width:${Math.round(a/m*100)}%;background:${type==="in"?"var(--accent)":"var(--cerulean)"}"></i></span><b class="num">${sar(a)}</b></div>`).join(""):`<p class="muted" style="font-size:13.5px">لا توجد عمليات.</p>`; };
-  const progs=(s.programs||[]).filter(p=>p.title).map(p=>p.title), camps=(s.campaigns||[]).filter(c=>c.title).map(c=>c.title);
+  const progs=progTitles(s), camps=(s.campaigns||[]).filter(c=>c.title).map(c=>c.title);
   const catOpts=`<optgroup label="إيرادات">${INC_CATS.map(c=>`<option value="in|${c}">${c}</option>`).join("")}</optgroup><optgroup label="مصروفات">${EXP_CATS.map(c=>`<option value="out|${c}">${c}</option>`).join("")}</optgroup>`;
   const form = state.erpForm==="tx" ? `<form class="erp-form" data-erp="tx"><h3>تسجيل عملية مالية</h3>
     <div class="row3"><div class="field"><label for="tx-date">التاريخ</label><input class="input" id="tx-date" name="date" type="date" value="${today()}" required></div>
       <div class="field"><label for="tx-cat">البند</label><select class="input" id="tx-cat" name="cat">${catOpts}</select></div>
       <div class="field"><label for="tx-amt">المبلغ (ر.س)</label><input class="input" id="tx-amt" name="amount" type="number" min="0.01" step="0.01" required style="direction:ltr;text-align:right"></div></div>
-    <div class="row3"><div class="field"><label for="tx-pj">المشروع</label><select class="input" id="tx-pj" name="project"><option value="">عام (غير مرتبط بمشروع)</option>${progs.map(p=>`<option>${esc(p)}</option>`).join("")}</select></div>
+    <div class="row3"><div class="field"><label for="tx-pj">المشروع</label><input class="input" id="tx-pj" name="project" list="tx-pj-l" placeholder="عام، أو اختر مشروع، أو اكتب مشروع جديد"><datalist id="tx-pj-l">${progs.map(p=>`<option value="${esc(p)}">`).join("")}</datalist><span class="hint">المشروع الجديد ينضاف تلقائياً لقائمة المشاريع</span></div>
       <div class="field"><label for="tx-cp">الحملة (للتبرعات)</label><select class="input" id="tx-cp" name="campaign"><option value="">بدون حملة</option>${camps.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
       <div class="field"><label for="tx-m">طريقة الدفع</label><select class="input" id="tx-m" name="method">${PAY_METHODS.map(m=>`<option>${m}</option>`).join("")}</select></div></div>
-    <div class="row2"><div class="field"><label for="tx-ref">رقم السند أو الإيصال</label><input class="input" id="tx-ref" name="ref"></div><div class="field"><label for="tx-note">البيان</label><input class="input" id="tx-note" name="note"></div></div>
+    <div class="row3"><div class="field"><label for="tx-don">المتبرع (للإيرادات)</label><input class="input" id="tx-don" name="donor" list="tx-don-l" placeholder="اختياري: فرد أو جهة"><datalist id="tx-don-l">${donorsList().map(d=>`<option value="${esc(d.name)}">`).join("")}</datalist></div><div class="field"><label for="tx-ref">رقم السند أو الإيصال</label><input class="input" id="tx-ref" name="ref"></div><div class="field"><label for="tx-note">البيان</label><input class="input" id="tx-note" name="note"></div></div>
     <div class="chips"><button class="btn primary" type="submit">حفظ العملية</button><button type="button" class="btn ghost" data-erpform="">إلغاء</button></div></form>` : "";
   const pj=progs.map(p=>{ const b=Number((state.erp.proj.items[p]||{}).budget)||0, sp=F.filter(t=>t.type==="out"&&t.project===p).reduce((a,t)=>a+(+t.amount||0),0);
     return `<tr><td>${esc(p)}</td><td class="num">${b?sar(b):"—"}</td><td class="num">${sar(sp)}</td><td class="num">${b?sar(b-sp):"—"}</td><td>${b?`<div class="bar" style="min-width:90px"><i style="width:${Math.min(100,Math.round(sp/b*100))}%;background:${sp>b?"var(--danger)":"var(--accent)"}"></i></div>`:""}</td></tr>`; }).join("");
   return `<div class="erp-sec"><div class="head-row" style="margin:0"><h2 style="font-size:22px">المالية</h2>
       <div class="chips"><select class="input" id="f-fy" style="width:auto">${years.map(x=>`<option ${x===y?"selected":""}>${x}</option>`).join("")}</select>
-      <button class="btn" data-xlsx="fin">تصدير Excel</button><button class="btn primary" data-erpform="tx">+ تسجيل عملية</button></div></div>
-    ${form}
-    <div class="kpis"><div class="kpi"><b>${sar(inc)}</b><span>إيرادات ${y}</span></div><div class="kpi"><b>${sar(exp)}</b><span>مصروفات ${y}</span></div>
-      <div class="kpi ${inc-exp<0?"neg":""}"><b>${sar(inc-exp)}</b><span>صافي ${y}</span></div><div class="kpi ${bal<0?"neg":""}"><b>${sar(bal)}</b><span>الرصيد التراكمي${op?` (يشمل افتتاحي ${sar(op)})`:""}</span></div></div>
+      <button class="btn" data-xlsx="fin">تصدير Excel</button><button class="btn" data-imp="open">⬆ استيراد من Excel</button><button class="btn primary" data-erpform="tx">+ تسجيل عملية</button></div></div>
+    ${form}${impPanel()}
+    <div class="kpis"><div class="kpi kpi-main ${bal<0?"neg":""}"><b>${sar(bal)}</b><span>الرصيد الحالي</span><small>${op?`منه رصيد افتتاحي ${sar(op)}${(state.erp.fin.opening||{}).date?` بتاريخ ${esc(fmtDate(state.erp.fin.opening.date))}`:""}`:`<button type="button" class="linkbtn" data-swopen>أضف الرصيد الافتتاحي</button>`}</small></div>
+      <div class="kpi"><b>${sar(inc)}</b><span>إيرادات ${y}</span></div><div class="kpi"><b>${sar(exp)}</b><span>مصروفات ${y}</span></div>
+      <div class="kpi ${inc-exp<0?"neg":""}"><b>${sar(inc-exp)}</b><span>صافي ${y}</span></div></div>
     <div class="boxed"><div class="sec-title"><h3>الإيرادات والمصروفات الشهرية ${y}</h3><span class="legend"><span><i style="background:var(--accent)"></i>إيرادات</span><span><i style="background:var(--cerulean)"></i>مصروفات</span></span></div>
       <div class="mchart">${byM.map(([a,b],i)=>`<div class="m" title="${MONTHS[i]}: إيرادات ${sar(a)}، مصروفات ${sar(b)}"><i class="in" style="height:${a/mx*100}%"></i><i class="out" style="height:${b/mx*100}%"></i></div>`).join("")}</div>
       <div class="mlabels">${MONTHS.map(m=>`<span>${m}</span>`).join("")}</div></div>
@@ -90,7 +93,7 @@ function viewFin(s){
       ${rows.length?`<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>المبلغ</th><th>المشروع / الحملة</th><th>طريقة الدفع</th><th>السند</th><th>البيان</th><th></th></tr></thead><tbody>
       ${rows.map(t=>`<tr><td class="num">${esc(t.date)}</td><td><span class="chip ${t.type==="in"?"ok":"bad"}">${t.type==="in"?"إيراد":"مصروف"}</span> ${esc(t.cat)}</td><td class="${t.type==="in"?"amt-in":"amt-out"}" style="white-space:nowrap"><bdi>${t.type==="in"?"+":"−"}${(Number(t.amount)||0).toLocaleString("en-US",{maximumFractionDigits:2})}</bdi> ر.س</td>
         <td>${esc(t.project||"")}${t.campaign?`<br><span class="muted" style="font-size:12.5px">حملة: ${esc(t.campaign)}</span>`:""}${!t.project&&!t.campaign?"—":""}</td><td>${esc(t.method||"—")}</td><td class="num">${esc(t.ref||"—")}</td><td class="msg">${esc(t.note||"—")}</td><td>${String(t.id).startsWith("v:")?`<span class="muted" style="font-size:12px">${esc(t.ref)}</span>`:delBtn("fin:tx:"+t.id)}</td></tr>`).join("")}</tbody></table></div>`
-      :`<div class="empty"><h3>لا توجد عمليات</h3><p>${yr.length?"لا توجد عمليات تطابق الفلاتر المختارة. غيّرها أو امسحها.":"سجّل الإيرادات والمصروفات لتظهر الملخصات والرسوم والتقارير هنا."}</p></div>`}</div>
+      :`<div class="empty"><h3>لا توجد عمليات</h3><p>${yr.length?"لا توجد عمليات تطابق الفلاتر المختارة. غيّرها أو امسحها.":"سجّل الإيرادات والمصروفات لتظهر الملخصات والرسوم والتقارير هنا."}</p>${!yr.length&&!state.imp?`<div class="chips" style="justify-content:center"><button class="btn primary" data-erpform="tx">+ تسجيل عملية</button><button class="btn" data-imp="open">⬆ استيراد عملياتك من Excel</button></div>`:""}</div>`}</div>
     <div class="boxed"><div class="sec-title"><h3>التقرير المالي السنوي ${y}</h3><button class="btn sm" data-xlsx="fin">تصدير Excel</button></div>
       <div class="tbl-wrap"><table><thead><tr><th>البند</th><th>النوع</th><th>المبلغ</th><th>النسبة</th></tr></thead><tbody>
       ${INC_CATS.map(c=>["in",c]).concat(EXP_CATS.map(c=>["out",c])).map(([ty,c])=>{ const a=yr.filter(t=>t.type===ty&&t.cat===c).reduce((x,t)=>x+(+t.amount||0),0); if(!a) return ""; const base=ty==="in"?inc:exp;
@@ -100,19 +103,24 @@ function viewFin(s){
       <p class="hint">للاستخدام الداخلي. القوائم المالية المدققة الرسمية تُرفع من خطوة «الحوكمة والشفافية» في تعديل الموقع.</p></div></div>`;
 }
 function viewProj(s){
-  if(state.pj&&(s.programs||[]).some(p=>p.title===state.pj)) return viewProjDetail(s,state.pj);
-  const list=(s.programs||[]).map((p,i)=>[p,i]).filter(([p])=>p.title);
-  if(!list.length) return `<div class="empty"><h3>لا توجد مشاريع بعد</h3><p>أضف برامجك ومشاريعك من «تعديل الموقع» ثم تابعها هنا.</p>${can("content")?`<button class="btn primary" data-edit="${esc(s.slug)}">تعديل الموقع</button>`:""}</div>`;
+  if(state.pj&&progTitles(s).includes(state.pj)) return viewProjDetail(s,state.pj);
+  const list=(s.programs||[]).map((p,i)=>[p,String(i),true]).filter(([p])=>p.title).concat(intProjects().map((p,j)=>[p,"x"+j,false]));
+  const addForm=state.pjNew?`<form class="erp-form" data-ops="pjnew"><h3>مشروع داخلي جديد</h3><p class="muted" style="margin:0;font-size:13px">يظهر في النظام الداخلي فقط، وما يظهر في موقعك العام.</p>
+    <div class="row3"><div class="field"><label for="pn-t">اسم المشروع</label><input class="input" id="pn-t" required></div><div class="field"><label for="pn-b">الميزانية (ر.س)</label><input class="input" id="pn-b" type="number" min="0" dir="ltr"></div><div class="field"><label for="pn-m">المسؤول</label><input class="input" id="pn-m"></div></div>
+    <div class="chips"><button class="btn primary" type="submit">إضافة</button><button type="button" class="btn ghost" data-pjnew="0">إلغاء</button></div></form>`:"";
+  const addBtn=can("projects")?`<button class="btn" data-pjnew="1">+ مشروع داخلي</button>`:"";
+  if(!list.length) return `<div class="erp-sec">${addForm}<div class="empty"><h3>لا توجد مشاريع بعد</h3><p>أضف برامجك من «تعديل الموقع» لتظهر للزوار، أو أضف مشروع داخلي، أو استورد مشاريعك من Excel.</p><div class="chips" style="justify-content:center">${can("content")?`<button class="btn primary" data-edit="${esc(s.slug)}">تعديل الموقع</button>`:""}${addBtn}<button class="btn" data-imp="open">⬆ استيراد من Excel</button></div></div>${state.imp?impPanel():""}</div>`;
   const F=state.erp.fin.tx;
-  return `<div class="erp-sec"><div class="head-row" style="margin:0"><h2 style="font-size:22px">المشاريع</h2><span class="muted" style="font-size:13.5px">الحالة ونسبة الإنجاز والموقع تظهر في موقعك. الميزانية والتواريخ والمسؤول داخلية.</span></div>
-    ${list.map(([p,i])=>{ const it=state.erp.proj.items[p.title]||{}, b=Number(it.budget)||0;
+  return `<div class="erp-sec"><div class="head-row" style="margin:0"><div><h2 style="font-size:22px">المشاريع</h2><span class="muted" style="font-size:13.5px">مشاريع الموقع: الحالة ونسبة الإنجاز والموقع تظهر للزوار. المشاريع الداخلية ما تظهر. الميزانية والتواريخ والمسؤول داخلية دائماً.</span></div><div class="chips">${addBtn}<button class="btn" data-imp="open">⬆ استيراد من Excel</button></div></div>
+    ${addForm}${state.imp?impPanel():""}
+    ${list.map(([p,i,pub])=>{ const it=state.erp.proj.items[p.title]||{}, b=Number(it.budget)||0;
       const sp=F.filter(t=>t.type==="out"&&t.project===p.title).reduce((a,t)=>a+(+t.amount||0),0), inc=F.filter(t=>t.type==="in"&&t.project===p.title).reduce((a,t)=>a+(+t.amount||0),0);
       const pr=Math.max(0,Math.min(100,Number(p.progress)||0));
-      return `<div class="pj"><div class="sec-title"><h3 style="font-size:18px;color:var(--h2)">${esc(p.title)}</h3><span class="chip ${p.status==="مكتمل"?"ok":p.status==="متوقف"?"bad":p.status==="قيد التنفيذ"?"warn":""}">${esc(p.status||"بدون حالة")}</span></div>
+      return `<div class="pj"><div class="sec-title"><h3 style="font-size:18px;color:var(--h2)">${esc(p.title)}${pub?"":` <span class="chip" title="لا يظهر في الموقع العام">داخلي</span>`}</h3><span class="chip ${p.status==="مكتمل"?"ok":p.status==="متوقف"?"bad":p.status==="قيد التنفيذ"?"warn":""}">${esc(p.status||"بدون حالة")}</span></div>
         <div class="bar" role="progressbar" aria-valuenow="${pr}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pr}%"></i></div>
-        <div class="row3"><div class="field"><label for="pj-st-${i}">الحالة (عام)</label><select class="input" id="pj-st-${i}">${["",...PJ_STATUS].map(x=>`<option value="${x}" ${x===(p.status||"")?"selected":""}>${x||"بدون حالة"}</option>`).join("")}</select></div>
-          <div class="field"><label for="pj-pr-${i}">نسبة الإنجاز % (عام)</label><input class="input" id="pj-pr-${i}" type="number" min="0" max="100" value="${esc(p.progress??"")}" style="direction:ltr;text-align:right"></div>
-          <div class="field"><label for="pj-loc-${i}">الموقع الجغرافي (عام)</label><input class="input" id="pj-loc-${i}" value="${esc(p.location||"")}" placeholder="حي قباء، المدينة المنورة"></div></div>
+        <div class="row3"><div class="field"><label for="pj-st-${i}">الحالة${pub?" (عام)":""}</label><select class="input" id="pj-st-${i}">${["",...PJ_STATUS].map(x=>`<option value="${x}" ${x===(p.status||"")?"selected":""}>${x||"بدون حالة"}</option>`).join("")}</select></div>
+          <div class="field"><label for="pj-pr-${i}">نسبة الإنجاز %${pub?" (عام)":""}</label><input class="input" id="pj-pr-${i}" type="number" min="0" max="100" value="${esc(p.progress??"")}" style="direction:ltr;text-align:right"></div>
+          <div class="field"><label for="pj-loc-${i}">الموقع الجغرافي${pub?" (عام)":""}</label><input class="input" id="pj-loc-${i}" value="${esc(p.location||"")}" placeholder="حي قباء، المدينة المنورة"></div></div>
         <div class="row3"><div class="field"><label for="pj-bud-${i}">الميزانية (ر.س)</label><input class="input" id="pj-bud-${i}" type="number" min="0" value="${esc(it.budget||"")}" style="direction:ltr;text-align:right"></div>
           <div class="field"><label for="pj-sd-${i}">تاريخ البدء</label><input class="input" id="pj-sd-${i}" type="date" value="${esc(it.start||"")}"></div>
           <div class="field"><label for="pj-ed-${i}">تاريخ الانتهاء</label><input class="input" id="pj-ed-${i}" type="date" value="${esc(it.end||"")}"></div></div>
@@ -174,19 +182,23 @@ function tsvCopy(rows){ const t=rows.map(r=>r.map(c=>String(c??"").replace(/[\t\
   return navigator.clipboard.writeText(t).then(()=>toast("نُسخ: الصقه في Excel مباشرة"),()=>toast("تعذّر النسخ")); }
 async function erpClick(ds, t){
   const s=mySite(); if(!s) return false;
-  const needOf=ds.projsave!==undefined?"projects":(ds.mpay||ds.vhours||ds.addppl)?"people":ds.meetpub?"meet":("synccamp" in ds||"swopen" in ds||ds.sw||"swdone" in ds||"swskip" in ds)?"fin":ds.erpdel?({fin:"fin",people:"people",meet:"meet"}[ds.erpdel.split(":")[0]]||"fin"):ds.erpform?({tx:"fin",member:"people",vol:"people",meet:"meet"}[ds.erpform]||null):null;
+  const needOf=ds.projsave!==undefined?"projects":(ds.mpay||ds.vhours||ds.addppl)?"people":ds.meetpub?"meet":("synccamp" in ds||"swopen" in ds||ds.sw||"swdone" in ds||"swskip" in ds||ds.swmode!==undefined)?"fin":ds.pjnew!==undefined?"projects":ds.erpdel?({fin:"fin",people:"people",meet:"meet"}[ds.erpdel.split(":")[0]]||"fin"):ds.erpform?({tx:"fin",member:"people",vol:"people",meet:"meet"}[ds.erpform]||null):null;
   if(needOf&&!can(needOf)){ toast("هذا الإجراء خارج صلاحيات دورك"); return true; }
+  if("pvreset" in ds){ if(state.confirmPv){ state.confirmPv=false; previewReset(mySite()); } else { state.confirmPv=true; render(); setTimeout(()=>{ if(state.confirmPv){ state.confirmPv=false; render(); } },6000); } return true; }
   if("swopen" in ds){ const op=state.erp.fin.opening||{}, bud={}; Object.entries(state.erp.proj.items||{}).forEach(([k,v])=>{ if(v&&v.budget) bud[k]=v.budget; });
-    state.setupW={step:0,opening:op.amount?String(op.amount):"",openingDate:op.date||today(),bank:op.bank||"",budgets:bud,members:"",vols:"",board:!state.erp.people.members.length};
+    state.setupW={mode:"manual",step:0,opening:op.amount?String(op.amount):"",openingDate:op.date||today(),bank:op.bank||"",budgets:bud,members:"",vols:"",board:!state.erp.people.members.length};
     state.forceSetup=true; render(); window.scrollTo(0,0); return true; }
-  if(ds.sw){ swCollect(); const W=swState(); W.step=Math.max(0,Math.min(3,W.step+(ds.sw==="next"?1:-1))); render(); window.scrollTo(0,0); return true; }
+  if(ds.sw){ swCollect(); const W=swState(); W.step=Math.max(0,Math.min(swSteps(W).length-1,W.step+(ds.sw==="next"?1:-1))); render(); window.scrollTo(0,0); return true; }
+  if(ds.swmode!==undefined){ if(ds.swmode) await swPickMode(ds.swmode,s); else { swState().mode=null; render(); } return true; }
   if("swdone" in ds){ t.disabled=true; await finishSetup(s,false); return true; }
   if("swskip" in ds){ await finishSetup(s,true); return true; }
   if(ds.xlsx){ t.disabled=true; await exportXlsx(ds.xlsx); t.disabled=false; return true; }
   if(ds.dtab){ state.dtab=ds.dtab; state.erpForm=null; state.confirmErp=null; render(); window.scrollTo(0,0); return true; }
   if(ds.erpform!==undefined){ state.erpForm=ds.erpform||null; render(); const f=document.querySelector("form[data-erp] input,form[data-erp] select"); f&&f.focus(); return true; }
   if(ds.erpdel){ if(state.confirmErp!==ds.erpdel){ state.confirmErp=ds.erpdel; render(); return true; }
-    const [k,arr,id]=ds.erpdel.split(":"); const box=state.erp[k]; box[arr]=box[arr].filter(x=>x.id!==id); state.confirmErp=null; await saveErp(k,"حذف سجل من "+({fin:"المالية",people:"الأعضاء والمتطوعين",meet:"الاجتماعات"}[k]||k)); toast("حُذف"); render(); return true; }
+    const [k,arr,id]=ds.erpdel.split(":"); state.confirmErp=null;
+    if(k==="fin"&&arr==="tx"){ t.disabled=true; if(await Fin.run(()=>Fin.delTx(id))) toast("حُذف"); render(); return true; }
+    const box=state.erp[k]; box[arr]=box[arr].filter(x=>x.id!==id); await saveErp(k,"حذف سجل من "+({fin:"المالية",people:"الأعضاء والمتطوعين",meet:"الاجتماعات"}[k]||k)); toast("حُذف"); render(); return true; }
   if(ds.copytx){ const y=ds.copytx; const rows=state.erp.fin.tx.filter(x=>(x.date||"").startsWith(y)).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
     await tsvCopy([["التاريخ","النوع","البند","المبلغ","المشروع","الحملة","طريقة الدفع","السند","البيان"],...rows.map(x=>[x.date,x.type==="in"?"إيراد":"مصروف",x.cat,(x.type==="in"?1:-1)*(+x.amount||0),x.project,x.campaign,x.method,x.ref,x.note])]); return true; }
   if(ds.copyrep){ const y=ds.copyrep, yr=state.erp.fin.tx.filter(x=>(x.date||"").startsWith(y)); const r=[["التقرير المالي "+y,"",""],["البند","النوع","المبلغ"]];
@@ -195,6 +207,12 @@ async function erpClick(ds, t){
     r.push(["إجمالي الإيرادات","",sumTx(yr,"in")],["إجمالي المصروفات","",sumTx(yr,"out")],["الفائض / العجز","",sumTx(yr,"in")-sumTx(yr,"out")]); await tsvCopy(r); return true; }
   if("synccamp" in ds){ const F=state.erp.fin.tx; const ok=await publishPatch(s,d=>{ (d.campaigns||[]).forEach(c=>{ if(c.title) c.raised=String(F.filter(x=>x.type==="in"&&x.campaign===c.title).reduce((a,x)=>a+(+x.amount||0),0)); }); });
     if(ok){ toast("حُدّث المحصّل في صفحة التبرع"); render(); } return true; }
+  if(ds.projsave!==undefined&&String(ds.projsave).startsWith("x")){ const i=ds.projsave, p=intProjects()[+i.slice(1)]; if(!p) return true; const v=id=>($("#"+id)?.value||"").trim();
+    let pr=v("pj-pr-"+i); if(pr!=="") pr=String(Math.max(0,Math.min(100,Math.round(Number(pr)||0))));
+    Object.assign(p,{status:v("pj-st-"+i),progress:pr,location:v("pj-loc-"+i)});
+    state.erp.proj.items[p.title]={budget:v("pj-bud-"+i),start:v("pj-sd-"+i),end:v("pj-ed-"+i),manager:v("pj-mgr-"+i)};
+    if(await saveErp("proj","تحديث مشروع داخلي: "+p.title)){ toast("حُفظ المشروع"); render(); } return true; }
+  if(ds.pjnew!==undefined){ state.pjNew=ds.pjnew==="1"; state.imp=null; render(); return true; }
   if(ds.projsave!==undefined){ const i=+ds.projsave, p=(s.programs||[])[i]; if(!p) return true; const v=id=>($("#"+id)?.value||"").trim();
     let pr=v("pj-pr-"+i); if(pr!=="") pr=String(Math.max(0,Math.min(100,Math.round(Number(pr)||0))));
     const pub={status:v("pj-st-"+i),progress:pr,location:v("pj-loc-"+i)};
@@ -202,8 +220,11 @@ async function erpClick(ds, t){
     const a=await saveErp("proj","تحديث مشروع: "+p.title); const b=await publishPatch(s,d=>{ if(d.programs&&d.programs[i]) Object.assign(d.programs[i],pub); },{progs:{[p.title]:pub}});
     if(a&&b){ toast("حُفظ المشروع"); render(); } return true; }
   if(ds.mpay){ const m=state.erp.people.members.find(x=>x.id===ds.mpay); if(!m) return true; const y=thisYear();
-    const fee=Number(((s.membership||[]).find(x=>x.type===m.type)||{}).fee)||0; m.paidYear=y;
-    if(fee) state.erp.fin.tx.push({id:rid(),date:today(),type:"in",cat:"اشتراكات الأعضاء",amount:fee,project:"",campaign:"",method:"تحويل بنكي",ref:"",note:`اشتراك ${m.name} لعام ${y}`});
+    const fee=Number(((s.membership||[]).find(x=>x.type===m.type)||{}).fee)||0;
+    const fx={date:today(),type:"in",cat:"اشتراكات الأعضاء",amount:fee,project:"",campaign:"",method:"تحويل بنكي",ref:"",note:`اشتراك ${m.name} لعام ${y}`};
+    if(fee&&Fin.remote){ t.disabled=true; if(!(await Fin.run(()=>Fin.addTx(fx,"إيراد اشتراك "+m.name)))){ t.disabled=false; return true; } }
+    else if(fee) state.erp.fin.tx.push(Object.assign({id:rid()},fx));
+    m.paidYear=y;
     await saveErp("people","تسجيل سداد اشتراك "+m.name); toast(fee?`سُجّل السداد وأُضيف ${sar(fee)} للإيرادات`:"سُجّل السداد"); render(); return true; }
   if(ds.vhours){ const v=state.erp.people.vols.find(x=>x.id===ds.vhours); const h=Number($("#vh-"+ds.vhours)?.value); if(!v||!(h>0)){ toast("اكتب عدد الساعات"); return true; }
     v.hours=(Number(v.hours)||0)+h; await saveErp("people","تسجيل "+h+" ساعة تطوع لـ "+v.name); toast(`أُضيفت ${h} ساعة`); render(); return true; }
@@ -218,9 +239,12 @@ async function erpClick(ds, t){
 }
 async function erpSubmit(f){
   const fd=new FormData(f), k=f.dataset.erp, g=n=>String(fd.get(n)||"").trim();
-  if(k==="tx"){ const [type,cat]=g("cat").split("|"); const amount=Number(g("amount")); if(!(amount>0)){ toast("اكتب مبلغاً صحيحاً"); return; }
-    state.erp.fin.tx.push({id:rid(),date:g("date")||today(),type,cat,amount,project:g("project"),campaign:type==="in"?g("campaign"):"",method:g("method"),ref:g("ref"),note:g("note")});
-    if(await saveErp("fin","تسجيل "+(type==="in"?"إيراد":"مصروف")+": "+cat+" "+sar(amount))){ state.erpForm=null; toast("سُجّلت العملية"); } }
+  if(k==="tx"){ const [type,cat]=g("cat").split("|"); const amount=Number(g("amount")); if(!(amount>0)){ toast("اكتب مبلغاً صحيحاً"); f.querySelector("button[type=submit]").disabled=false; return; }
+    const rec={date:g("date")||today(),type,cat,amount,project:g("project"),campaign:type==="in"?g("campaign"):"",donor:type==="in"?g("donor"):"",method:g("method"),ref:g("ref"),note:g("note")};
+    if(rec.project) ensureProject(rec.project); if(rec.donor) ensureDonor(rec.donor);
+    const ok=await Fin.run(()=>Fin.addTx(rec),{form:f,fields:{date:"tx-date",cat:"tx-cat",amount:"tx-amt",project:"tx-pj",campaign:"tx-cp",method:"tx-m",ref:"tx-ref",note:"tx-note"}});
+    if(!ok){ const b=f.querySelector("button[type=submit]"); if(b) b.disabled=false; return; }
+    state.erpForm=null; toast("سُجّلت العملية"); }
   if(k==="member"){ state.erp.people.members.push({id:rid(),name:g("name"),phone:g("phone"),type:g("type"),joined:g("joined"),paidYear:""}); if(await saveErp("people","إضافة عضو: "+g("name"))){ state.erpForm=null; toast("أُضيف العضو"); } }
   if(k==="vol"){ state.erp.people.vols.push({id:rid(),name:g("name"),phone:g("phone"),role:g("role"),hours:0}); if(await saveErp("people","إضافة متطوع: "+g("name"))){ state.erpForm=null; toast("أُضيف المتطوع"); } }
   if(k==="meet"){ state.erp.meet.list.push({id:rid(),type:g("type"),date:g("date"),title:g("title"),attend:g("attend"),total:g("total"),decisions:g("decisions"),fileId:"",published:false}); if(await saveErp("meet","تسجيل اجتماع: "+(g("title")||g("type")))){ state.erpForm=null; toast("سُجّل الاجتماع"); } }
@@ -240,11 +264,12 @@ function erpSample(){
     [5,14,"in","شراكات ورعايات",120000,"ترميم المساكن","","رعاية شركة"],[6,2,"out","البرامج والمشاريع",74000,"ترميم المساكن","","ترميم 6 منازل"],[7,9,"out","رواتب ومكافآت",38000,"","","رواتب يوليو"],
     [8,17,"in","تبرعات",54000,"","سلة الخير الشتوية","متجر إلكتروني"],[9,6,"out","البرامج والمشاريع",22000,"تمكين","","دورات تدريبية"],[9,25,"out","تسويق وجمع تبرعات",9000,"","","حملة إعلانية"],
     [10,12,"in","اشتراكات الأعضاء",3600,"","","اشتراكات"],[10,18,"out","مصروفات إدارية",4200,"","","قرطاسية وبرمجيات"]]
-    .map(([m,dd,type,cat,amount,project,campaign,note])=>({id:rid(),date:d(m,dd),type,cat,amount,project,campaign,method:"تحويل بنكي",ref:"",note}));
+    .map(([m,dd,type,cat,amount,project,campaign,note])=>({id:rid(),date:d(m,dd),type,cat,amount,project,campaign,donor:({"منحة تشغيلية":"المركز الوطني لتنمية القطاع غير الربحي","رعاية شركة":"شركة ركائز للتطوير","حملة رمضان":"مؤسسة الخير الخيرية","متجر إلكتروني":"مؤسسة الخير الخيرية"})[note]||"",method:"تحويل بنكي",ref:"",note}));
   return {fin:{tx},people:{members:[{id:rid(),name:"عبدالله المطيري",phone:"0551112233",type:"عضو عامل",joined:"2024-03-01",paidYear:y},{id:rid(),name:"منى الأحمدي",phone:"0553334455",type:"عضو عامل",joined:"2025-01-15",paidYear:String(+y-1)},{id:rid(),name:"ياسر الحربي",phone:"0556667788",type:"عضو منتسب",joined:d(6,1),paidYear:""}],
       vols:[{id:rid(),name:"ريم العنزي",phone:"0501231234",role:"توزيع السلال الغذائية",hours:46},{id:rid(),name:"خالد الصاعدي",phone:"0507897897",role:"باحث اجتماعي متطوع",hours:31.5}]},
     proj:{items:{"سلة الخير الشهرية":{budget:"180000",start:d(1,1),end:d(12,31),manager:"أ. فهد الجهني"},"ترميم المساكن":{budget:"300000",start:d(3,1),end:`${+y+1}-02-28`,manager:"م. سامي الرحيلي"},"تمكين":{budget:"60000",start:d(5,1),end:d(11,30),manager:"أ. سارة العوفي"}}},
-    cfg:{setupDone:true},
+    cfg:{setupDone:true,sample:true},
+    donors:{list:[{id:rid(),name:"المركز الوطني لتنمية القطاع غير الربحي",type:"جهة",phone:"",email:"",city:"الرياض",note:"منحة تشغيلية سنوية",at:nowIso()},{id:rid(),name:"شركة ركائز للتطوير",type:"جهة",phone:"0148001122",email:"csr@rakaez.example",city:"المدينة المنورة",note:"شريك ترميم المساكن",at:nowIso()},{id:rid(),name:"مؤسسة الخير الخيرية",type:"جهة",phone:"",email:"",city:"المدينة المنورة",note:"",at:nowIso()}]},
     meet:{list:[{id:rid(),type:"مجلس الإدارة",date:d(9,14),title:"الاجتماع الدوري الثالث",attend:"4",total:"5",decisions:"اعتماد ميزانية حملة الشتاء\nتكليف لجنة لدراسة طلبات الترميم",fileId:"",published:false},
       {id:rid(),type:"الجمعية العمومية",date:d(4,20),title:"الجمعية العمومية العادية",attend:"38",total:"60",decisions:"اعتماد القوائم المالية المدققة\nانتخاب مراجع الحسابات",fileId:"",published:false}]}};
 }

@@ -4,7 +4,8 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const num = n => (Number(n)||0).toLocaleString("en-US");
 const app = $("#app");
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2600); }
-const today = () => new Date().toISOString().slice(0,10);
+/* تاريخ اليوم بتوقيت جهاز المستخدم (كان بتوقيت غرينتش فيطلع أمس بعد منتصف الليل في السعودية) */
+const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const safeUrl = u => { const v=String(u||"").trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(v) ? v : ""; };
 const assetUrl = v => !v ? "" : /^data:(image\/(png|jpeg|webp|gif|svg\+xml)|application\/pdf);base64,/.test(v) ? v : (/^[0-9a-f]{32}$/.test(v) ? "/_blob/"+v : "");
 function fmtDate(d){ if(!d) return ""; const x=new Date(String(d).slice(0,10)+"T12:00:00"); if(isNaN(x)) return esc(d);

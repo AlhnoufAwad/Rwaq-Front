@@ -6,7 +6,7 @@ function offline(){ state.mode="offline"; state.sites=clone(SAMPLES); state.canE
     {siteId:"birr-madinah",kind:"contact",choice:"طلب شراكة",name:"مثال: شركة نماء",phone:"0511111111",email:"csr@example.com",message:"نرغب في رعاية حملة سلة الخير الشتوية لهذا العام.",at:"2026-10-22T11:30:00Z"}];
   state.mail=clone(state.inbox).reverse();
   state.erp=erpSample(); state.erpLoaded=true;
-  { const bs=state.sites.find(x=>x._id==="demo-owner"); if(bs){ bs.team=demoTeam(); demoOrg(bs); } }
+  { const bs=state.sites.find(x=>x._id==="demo-owner"); if(bs){ bs.team=demoTeam(); demoOrg(bs); previewLoad(bs); } }
   state.leads=[{_id:"demo-lead",name:"مثال: م. عبدالله",org:"مؤسسة الخير الأهلية",phone:"0533333333",email:"it@example.org",branches:"6",message:"نحتاج مواقع لستة فروع مع لوحة موحدة.",at:"2026-10-23T08:00:00Z",status:"new"}];
   if(!INITIAL_HASH && state.view==="welcome"){ state.view="home"; try{history.replaceState(null,"","#home")}catch(_){} }
   if(state.view!=="new") render(); else updateNav(); }

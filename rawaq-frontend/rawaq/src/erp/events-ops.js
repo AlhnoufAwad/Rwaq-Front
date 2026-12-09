@@ -36,14 +36,17 @@ async function opsClick(ds,t){
   if(ds.settle){ state.settleFor=ds.settle; render(); return true; }
   if("settlex" in ds){ state.settleFor=null; render(); return true; }
   if(ds.acdel){ state.confirmAc=ds.acdel; render(); return true; }
-  if(ds.acdel2){ const A=state.org.acct, p=ds.acdel2.split(":"); let label="";
-    if(p[0]==="st"){ const c=A.custody.find(x=>x.id===p[1]); if(c){ c.settles=(c.settles||[]).filter(x=>x.id!==p[2]); label="حذف تسوية من العهدة ع-"+c.no; } }
-    else { const key={rcv:"receipts",pay:"payments",cus:"custody",jr:"journal"}[p[0]], rec=A[key].find(x=>x.id===p[1]); A[key]=A[key].filter(x=>x.id!==p[1]); label=`حذف ${({rcv:"سند قبض",pay:"سند صرف",cus:"عهدة",jr:"قيد يومية"})[p[0]]} رقم ${rec?rec.no:""}`; }
-    state.confirmAc=null; syncTx(); if(await saveOrg(label)) toast("حُذف"); render(); return true; }
+  if(ds.acdel2){ const p=ds.acdel2.split(":"); state.confirmAc=null; t.disabled=true;
+    const ok=await Fin.run(()=>p[0]==="st"?Fin.delSettle(p[1],p[2]):Fin.delVoucher(p[0],p[1]));
+    if(ok) toast("حُذف"); render(); return true; }
+  if("finretry" in ds){ Fin.load(); render(); return true; }
   return false; }
 async function opsSubmit(f){
   const k=f.dataset.ops, g=id=>($("#"+id)?.value||"").trim(), s=mySite(); const btn=f.querySelector("button[type=submit]"); if(btn) btn.disabled=true;
   try{
+  if(k==="donor") return await donorSubmit(f);
+  if(k==="pjnew"){ const t=g("pn-t"); if(!t) return; if(progTitles(s).some(p=>impNorm(p)===impNorm(t))){ toast("المشروع موجود"); return; }
+    ensureProject(t,{budget:g("pn-b"),manager:g("pn-m")}); if(await saveErp("proj","إضافة مشروع داخلي: "+t)){ state.pjNew=false; toast("أُضيف المشروع"); } return render(); }
   if(k==="af") return await saveAcctForm(f);
   if(k==="act"){ const title=f.dataset.pj, L=(state.org.plans[title]=state.org.plans[title]||[]);
     const rec={title:g("ac-t"),owner:g("ac-o"),start:g("ac-s"),end:g("ac-e"),status:g("ac-st"),note:g("ac-n"),updatedAt:nowIso()};
@@ -52,15 +55,21 @@ async function opsSubmit(f){
     if(await saveOrg(`${ed?"تعديل":"إضافة"} نشاط «${rec.title}» في خطة ${title}`)){ await writeStaffChan(); toast("حُفظ النشاط"); } return render(); }
   if(k==="settle"){ const c=state.org.acct.custody.find(x=>x.id===f.dataset.cid); if(!c) return; const a=Number(g("st-a")), left=custodyLeft(c);
     if(!(a>0)||a>left+0.004){ toast("المبلغ يجب أن يكون بين 0 والمتبقي من العهدة"); return; }
-    const kind=g("st-k"); c.settles=(c.settles||[]).concat([{id:rid(),kind,date:g("st-d")||today(),amount:a,cat:kind==="ret"?"":g("st-c"),note:g("st-n"),file:takeUpl("st"),by:meId()}]);
-    state.settleFor=null; syncTx(); if(await saveOrg(`${kind==="ret"?"إعادة متبقي":"تسوية"} العهدة ع-${c.no} (${sar(a)})`)) toast("حُفظت التسوية"); return render(); }
-  if(k==="req"){ const R=state.org.reqs; const r={id:rid(),no:nextNo(R),by:meId(),at:nowIso(),updatedAt:nowIso(),amount:Number(g("rq-amt")),cc:g("rq-cc"),cat:g("rq-cat"),purpose:g("rq-p"),file:takeUpl("rq"),status:"submitted",trail:[]};
-    if(!(r.amount>0)){ toast("اكتب مبلغاً صحيحاً"); return; } R.unshift(r); state.reqForm=false;
-    if(await saveOrg(`رفع طلب صرف رقم ${r.no} بمبلغ ${sar(r.amount)}`)) toast("رُفع الطلب للمدير المالي"); return render(); }
+    const kind=g("st-k"), data={kind,date:g("st-d")||today(),amount:a,cat:kind==="ret"?"":g("st-c"),note:g("st-n"),file:peekUpl("st")};
+    if(!(await Fin.run(()=>Fin.settle(c.id,data),{form:f,fields:{kind:"st-k",date:"st-d",amount:"st-a",cat:"st-c",note:"st-n"}}))) return;
+    takeUpl("st"); state.settleFor=null; toast("حُفظت التسوية"); return render(); }
+  if(k==="req"){ const data={amount:Number(g("rq-amt")),cc:g("rq-cc"),cat:g("rq-cat"),purpose:g("rq-p"),file:peekUpl("rq")};
+    if(!(data.amount>0)){ toast("اكتب مبلغاً صحيحاً"); return; }
+    if(!(await Fin.run(()=>Fin.createReq(data),{form:f,fields:{amount:"rq-amt",cc:"rq-cc",cat:"rq-cat",purpose:"rq-p"}}))) return;
+    takeUpl("rq"); state.reqForm=false; toast("رُفع الطلب للمدير المالي"); return render(); }
   if(k==="msg"){ const m={id:rid(),kind:g("ms-k"),from:meId(),to:g("ms-to"),subject:g("ms-sub"),body:g("ms-body"),due:g("ms-due"),file:takeUpl("ms"),status:"جديد",at:nowIso(),updatedAt:nowIso(),thread:[]};
-    (state.org.msgs=state.org.msgs||[]).unshift(m); state.mcomp=false; state.mbox="out";
+    if(API.enabled){ if(!(await Fin.run(()=>OrgApi.sendMsg(m),{form:f,fields:{to:"ms-to",subject:"ms-sub",body:"ms-body",due:"ms-due"}}))) return; }
+    else (state.org.msgs=state.org.msgs||[]).unshift(m);
+    state.mcomp=false; state.mbox="out";
     if(await saveOrg(`أرسل ${m.kind} «${m.subject}» إلى ${toLabel(m.to)}`)) toast("أُرسلت"); return render(); }
-  if(k==="mreply"||k==="mfwd"){ const m=(state.org.msgs||[]).find(x=>x.id===f.dataset.mid); if(!m) return;
+  if(k==="mreply"||k==="mfwd"){ let m=(state.org.msgs||[]).find(x=>x.id===f.dataset.mid); if(!m) return;
+    if(API.enabled){ const subj=m.subject; m=await Fin.run(()=>k==="mreply"?OrgApi.replyMsg(m.id,g("mr-body")):OrgApi.forwardMsg(m.id,g("mf-to"),g("mf-note")),{form:f}); if(!m) return;
+      if(await saveOrg(k==="mreply"?`ردّ على «${subj}»`:`رحّل «${subj}» إلى ${toLabel(m.to)}`)) toast(k==="mreply"?"أُرسل الرد":"رُحّلت المراسلة"); return render(); }
     if(k==="mreply") m.thread=(m.thread||[]).concat([{at:nowIso(),by:meId(),t:"رد",body:g("mr-body")}]);
     else { const to=g("mf-to"); m.thread=(m.thread||[]).concat([{at:nowIso(),by:meId(),t:"ترحيل",to,body:g("mf-note")}]); m.to=to; m.status="جديد"; }
     m.updatedAt=nowIso(); if(await saveOrg(k==="mreply"?`ردّ على «${m.subject}»`:`رحّل «${m.subject}» إلى ${toLabel(m.to)}`)) toast(k==="mreply"?"أُرسل الرد":"رُحّلت المراسلة"); return render(); }
@@ -75,12 +84,18 @@ async function opsChange(el){
   if(el.dataset.opsup){ await uploadOps(el); return true; }
   if(el.dataset.actst){ const L=state.org.plans[el.dataset.pj]||[], a=L.find(x=>x.id===el.dataset.actst); if(!a) return true; a.status=el.value; a.updatedAt=nowIso();
     if(await saveOrg(`تغيير حالة نشاط «${a.title}» إلى ${a.status}`)) await writeStaffChan(); render(); return true; }
-  if(el.dataset.mst){ const m=(state.org.msgs||[]).find(x=>x.id===el.dataset.mst); if(!m) return true; m.status=el.value; m.updatedAt=nowIso(); await saveOrg(`تغيير حالة «${m.subject}» إلى ${m.status}`); render(); return true; }
+  if(el.dataset.mst){ const m=(state.org.msgs||[]).find(x=>x.id===el.dataset.mst); if(!m) return true;
+    if(API.enabled){ if(!(await Fin.run(()=>OrgApi.setMsgStatus(m.id,el.value)))){ render(); return true; } await saveOrg(`تغيير حالة «${m.subject}» إلى ${el.value}`); render(); return true; }
+    m.status=el.value; m.updatedAt=nowIso(); await saveOrg(`تغيير حالة «${m.subject}» إلى ${m.status}`); render(); return true; }
   if(el.dataset.pmassign){ const title=el.dataset.pmassign; state.org.pmap=state.org.pmap||{}; if(el.value) state.org.pmap[title]=el.value; else delete state.org.pmap[title];
     if(await saveOrg(el.value?`إسناد مشروع ${title} إلى ${nameOf(el.value)}`:`إلغاء إسناد مدير مشروع ${title}`)){ await syncTeamKeys(); await writeStaffChan(); toast("حُدّث مدير المشروع"); } render(); return true; }
   return false; }
 /* ---------- events for this module ---------- */
 async function ops2Click(ds,t){
+  if(ds.imp!==undefined) return impClick(ds,t);
+  if(ds.don!==undefined) return donClick(ds,t);
+  if("orgretry" in ds){ OrgApi.load(); render(); return true; }
+  if("pvfresh" in ds){ if(state.confirmFresh){ state.confirmFresh=false; await erpStartFresh(); } else { state.confirmFresh=true; render(); setTimeout(()=>{ if(state.confirmFresh){ state.confirmFresh=false; render(); } },6000); } return true; }
   const s=mySite(); if(!s) return false;
   if(ds.letter){ const d=(state.org.sdocs||[]).find(x=>x.id===ds.letter); if(d) printDoc(d.name,letterHtml(s,d)); return true; }
   if("ltprev" in ds){ const v=id=>($("#"+id)?.value||"").trim(); if(!v("lt-sub")||!v("lt-body")){ toast("اكتب الموضوع ونص الخطاب أولاً"); return true; }
@@ -146,6 +161,9 @@ async function ops2Submit(f){ const k=f.dataset.ops, g=id=>($("#"+id)?.value||""
     state.org.auth=next; if(await saveOrg(set?(p1?"تغيير كلمة مرور دخول الجمعية":"تحديث بريد وجوال دخول الجمعية"):"تفعيل الدخول بيوزر وكلمة مرور للجمعية")){ setUnlocked(s._id,true); toast(set?"حُفظت التغييرات":"فُعّل الدخول بكلمة مرور"); } return render(); }
 }
 async function ops2Change(el){
+  if(el.id==="imp-file"){ await impFile(el); return true; }
+  if(el.id==="imp-skipdup"){ if(state.imp) state.imp.skipDup=el.checked; render(); return true; }
+  if(el.id==="don-q"||el.id==="don-t"){ state[el.id==="don-q"?"donQ":"donT"]=el.value; render(); const x=$("#"+el.id); if(x&&el.id==="don-q"){ x.focus(); x.setSelectionRange(x.value.length,x.value.length); } return true; }
   if(el.dataset.gal){ await uploadGallery(el); return true; }
   if(el.id==="f-tks"){ state.tkScope=el.value; render(); return true; }
   if(el.id==="f-tkw"){ state.tkWho=el.value; render(); return true; }
