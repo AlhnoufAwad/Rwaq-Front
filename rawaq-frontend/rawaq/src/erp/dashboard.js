@@ -20,7 +20,7 @@ async function orgClick(ds,t){
     if(await publishContent(mySite(),v.site,"استعادة نسخة "+when)){ await saveOrg("استعاد نسخة الموقع المحفوظة في "+when); toast("استُعيدت النسخة ونُشرت"); } state.confirmVer=null; render(); return true; }
   return false;
 }
-const DASH_GROUPS=[["العمل اليومي",["over","mypj","tasks","chat","msgs","events"]],["المالية",["reqs","fin","acct"]],["المشاريع والعضوية",["proj","people","meet"]],["الموقع العام",["content","versions"]],["الموظفون والحوكمة",["staff","team","gov","reports","docs","log"]]];
+const DASH_GROUPS=[["العمل اليومي",["over","mypj","tasks","chat","msgs","events"]],["المالية",["reqs","fin","donors","acct"]],["المشاريع والعضوية",["proj","people","meet"]],["الموقع العام",["content","versions"]],["الموظفون والحوكمة",["staff","team","gov","reports","docs","log"]]];
 function viewDash(){
   const s=mySite();
   if(!s) return dashOverview();
@@ -34,7 +34,7 @@ function viewDash(){
   if(can("docs")) tabs.push(["docs","المستندات"]);
   if(can("reqs")) tabs.push(["reqs","طلبات الصرف"+badge(can("pay")?(state.org.reqs||[]).filter(x=>["submitted","approved"].includes(x.status)).length+state.chan.filter(x=>x.type==="custody"&&x.status==="ap2").length:0)]);
   if(can("content")) tabs.push(["content","المحتوى والمراجعة"]);
-  if(can("fin")) tabs.push(["fin","المالية"]); if(can("reports")) tabs.push(["reports","التقارير"]);
+  if(can("fin")) tabs.push(["fin","المالية"],["donors","المتبرعون"]); if(can("reports")) tabs.push(["reports","التقارير"]);
   if(STAFF.includes(r)) tabs.push(["staff","الموظفون"]);
   if(can("acct")) tabs.push(["acct","المحاسبة"]);
   if(can("projects")) tabs.push(["proj","المشاريع"+badge(state.chan.filter(x=>(x.status==="submitted"&&can("ap1"))||(x.status==="ap1"&&can("ap2"))).length)]);
@@ -45,18 +45,22 @@ function viewDash(){
   if(can("log")) tabs.push(["log","سجل الأنشطة"]);
   if(can("gov")) tabs.push(["gov","الحوكمة والشفافية"]);
   if(!tabs.some(x=>x[0]===state.dtab)) state.dtab=tabs[0][0];
+  const pvAt=previewOn()?previewSavedAt(s):"";
+  const pvBar=previewOn()&&!locked()?`<div class="notice pv-bar" role="note"><span><b>وضع المعاينة:</b> بيانات «${esc(s.name)}» محفوظة في متصفحك فقط ومنفصلة عن أي جمعية ثانية${pvAt?` · آخر حفظ ${esc(fmtDate((d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date(pvAt))))}`:""}.</span><span class="chips">${myRole()==="owner"&&!needsSetup(r)?`<button type="button" class="btn sm${state.confirmFresh?" danger":""}" data-pvfresh>${state.confirmFresh?"تأكيد: امسح كل البيانات التجريبية":"ابدأ نظام فاضي لجمعيتي"}</button>`:""}<button type="button" class="btn sm ghost${state.confirmPv?" danger":""}" data-pvreset>${state.confirmPv?"تأكيد: امسح تعديلاتي وارجع للبيانات الأصلية":"↺ إعادة بيانات المعاينة"}</button></span></div>`:"";
   const roleSw=isDemoish()?`<label class="rolesw" for="f-role"><span>معاينة حسب الدور</span><select class="input" id="f-role">${ROLE_ORDER.map(k=>`<option value="${k}" ${k===r?"selected":""}>${ROLE_LABEL[k]}</option>`).join("")}</select></label>`:"";
   const head=`<div class="head-row"><div><span class="eyebrow">لوحة جمعيتي</span><h1 style="font-size:28px">${esc(s.name)}</h1><div class="chips" style="margin-top:6px">${roleChip(r)}${state.demo?`<span class="chip warn">عرض تجريبي: لا يُحفظ شيء</span>`:""}</div></div>
     <div class="chips">${roleSw}${state.demo?`<button class="btn" data-demoexit>إنهاء العرض</button>`:`<button class="btn" data-open="${esc(s.slug)}">فتح الموقع</button>${can("export")?`<button class="btn" data-xlsx="full">تصدير كل البيانات (Excel)</button>`:""}${myCreds()&&myCreds().hash&&r!=="pm"?`<button class="btn ghost" data-lockme>تسجيل خروج</button>`:""}${can("content")?`<button class="btn primary" data-edit="${esc(s.slug)}">${can("publish")?"تعديل الموقع":"اقتراح تعديلات"}</button>`:""}`}</div></div>
-    <div class="dtabs" role="tablist" aria-label="أقسام لوحة الجمعية">${DASH_GROUPS.map(([gl,keys])=>{ const g=tabs.filter(([k])=>keys.includes(k)); return g.length?`<div class="dgroup"><span class="dg-l">${gl}</span><div class="dg-b">${g.map(([k,l])=>`<button type="button" role="tab" data-dtab="${k}" aria-current="${state.dtab===k}">${l}</button>`).join("")}</div></div>`:""; }).join("")}</div>`;
+    ${pvBar}<div class="dtabs" role="tablist" aria-label="أقسام لوحة الجمعية">${DASH_GROUPS.map(([gl,keys])=>{ const g=tabs.filter(([k])=>keys.includes(k)); return g.length?`<div class="dgroup"><span class="dg-l">${gl}</span><div class="dg-b">${g.map(([k,l])=>`<button type="button" role="tab" data-dtab="${k}" aria-current="${state.dtab===k}">${l}</button>`).join("")}</div></div>`:""; }).join("")}</div>`;
   const noTabs=()=>head.replace(/<div class="dtabs"[\s\S]*$/,"");
   if(r==="pm") return head+viewMyProjects(s);
   if(!isDemoish()&&r!=="owner"&&!orgKey) return noTabs()+`<div class="empty"><h3>أُضفت إلى فريق ${esc(s.name)} بدور ${ROLE_LABEL[r]}</h3><p>تُفعَّل صلاحيتك تلقائياً عند دخول مالك الجمعية أو مديرها إلى المنصة. أبقِ هذه الصفحة مفتوحة وستتحدث وحدها.</p></div>`;
   if(!isDemoish()&&!state.erpLoaded) return head+`<div class="empty"><h3>جارٍ تحميل بيانات الجمعية…</h3></div>`;
   if(locked()) return noTabs()+`<div class="login-wrap">${loginBox(s)}</div>`;
-  if((!state.demo&&state.erpLoaded&&!state.erp.cfg.setupDone&&["owner","manager"].includes(r))||state.forceSetup) return noTabs()+viewSetup(s);
+  if(API.enabled){ const g=OrgApi.gate(); if(g) return noTabs()+g; }
+  if(needsSetup(r)) return noTabs()+viewSetup(s);
   const t=state.dtab;
-  const body=t==="staff"?viewStaff(s):t==="chat"?viewChat(s):t==="tasks"?viewTasks(s):t==="events"?viewEvents(s):t==="docs"?viewDocs(s):t==="gov"?viewGov(s):t==="msgs"?viewMsgs(s):t==="reqs"?viewReqs(s):t==="acct"?viewAcct(s):t==="fin"?viewFin(s):t==="reports"?viewReports(s):t==="proj"?viewProj(s):t==="people"?viewPeople(s):t==="meet"?viewMeet(s):t==="team"?viewTeam(s):t==="content"?viewContent(s):t==="versions"?viewVersions(s):t==="log"?viewLog(s):overFor(s);
+  if(t!=="donors"){ state.donOpen=null; state.donEdit=null; }
+  const body=t==="staff"?viewStaff(s):t==="chat"?viewChat(s):t==="tasks"?viewTasks(s):t==="events"?viewEvents(s):t==="docs"?viewDocs(s):t==="gov"?viewGov(s):t==="msgs"?viewMsgs(s):t==="reqs"?viewReqs(s):t==="acct"?viewAcct(s):t==="fin"?viewFin(s):t==="donors"?viewDonors(s):t==="reports"?viewReports(s):t==="proj"?viewProj(s):t==="people"?viewPeople(s):t==="meet"?viewMeet(s):t==="team"?viewTeam(s):t==="content"?viewContent(s):t==="versions"?viewVersions(s):t==="log"?viewLog(s):overFor(s);
   return head+body+(t!=="over"?`<p class="hint" style="margin-top:6px">بيانات النظام الداخلي مشفّرة وخاصة بفريق جمعيتك، ولا يراها زوار الموقع ولا إدارة المنصة.</p>`:"");
 }
 function overFor(s){ let h=todoBox(s);
@@ -83,14 +87,16 @@ const ACC_GROUP={"1":"الأصول","2":"الخصوم","3":"صافي الأصو�
 const fmtAt=a=>String(a||"").slice(0,16).replace("T"," ");
 const ccLabel=v=>!v?"عام / إداري":v.startsWith("p:")?"مشروع: "+v.slice(2):v.startsWith("a:")?"إداري: "+v.slice(2):v;
 const nextNo=list=>1+Math.max(0,...(list||[]).map(x=>Number(x.no)||0));
-const progTitles=s=>(s.programs||[]).filter(p=>p.title).map(p=>p.title);
+/* المشاريع الداخلية: ما تظهر في الموقع العام، وتنضاف يدوياً أو تلقائياً من العمليات والاستيراد */
+const intProjects=()=>{ const P=state.erp.proj||(state.erp.proj={items:{}}); if(!Array.isArray(P.list)) P.list=[]; return P.list; };
+const progTitles=s=>[...new Set((s.programs||[]).filter(p=>p.title).map(p=>p.title).concat(intProjects().map(p=>p.title).filter(Boolean)))];
 function ccOptions(s,sel,{admin=true,none=true}={}){
   const o=[]; if(none) o.push(["","عام / إداري"]);
   progTitles(s).forEach(t=>o.push(["p:"+t,"مشروع: "+t]));
   if(admin) EXP_CATS.forEach(c=>o.push(["a:"+c,"إداري: "+c]));
   return o.map(([v,l])=>`<option value="${esc(v)}" ${v===(sel||"")?"selected":""}>${esc(l)}</option>`).join(""); }
 const opt=(list,sel)=>list.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("");
-const fileLink=(f,label)=>{ const u=f&&assetUrl(f.fileId||f); return u?`<a class="btn sm ghost" href="${esc(u)}" target="_blank" rel="noopener">${esc(label||"فتح المرفق")}</a>`:""; };
+const fileLink=(f,label)=>{ const u=f&&(f.url&&/^https?:\/\//.test(f.url)?f.url:assetUrl(f.fileId||f)); return u?`<a class="btn sm ghost" href="${esc(u)}" target="_blank" rel="noopener">${esc(label||"فتح المرفق")}</a>`:""; };
 /* ---------- helpers for who's who ---------- */
 const meId=()=>actorId();
 const staffMembers=s=>((s.team&&s.team.length)?s.team:[{id:s._id,role:"owner"}]).filter(m=>STAFF.includes(m.role));

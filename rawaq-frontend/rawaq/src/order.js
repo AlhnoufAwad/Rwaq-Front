@@ -6,6 +6,8 @@
 
 export const APP = [
   "core/config.js",              // مشترك — منطق
+  "core/api.js",                // مشترك — منطق: الاتصال بالخادم
+  "core/preview-store.js",      // مشترك — منطق: حفظ بيانات كل جمعية في وضع المعاينة
   "ui/helpers.js",               // مشترك — واجهة
   "core/samples.js",             // مشترك — منطق
   "core/ownership.js",           // مشترك — منطق
@@ -38,6 +40,10 @@ export const APP = [
   "erp/pm-channel.js",           // الشخص الثاني
   "erp/projects.js",             // الشخص الثاني
   "erp/requests.js",             // الشخص الثاني
+  "erp/finance-api.js",         // الشخص الثاني: خدمة بيانات المالية
+  "erp/import-tx.js",           // الشخص الثاني: استيراد العمليات من Excel
+  "erp/donors.js",              // الشخص الثاني: سجل المتبرعين وتبرعاتهم
+  "erp/org-api.js",             // الشخص الثاني: خدمة بيانات باقي أقسام النظام الداخلي
   "erp/messages.js",             // الشخص الثاني
   "erp/accounting.js",           // الشخص الثاني
   "erp/events-ops.js",           // الشخص الثاني

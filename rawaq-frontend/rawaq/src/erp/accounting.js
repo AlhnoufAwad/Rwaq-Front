@@ -45,6 +45,7 @@ function acctForm(s,kind){
     <div class="chips"><button class="btn primary" type="submit">${af.id?"حفظ التعديل":"حفظ"}</button><button type="button" class="btn ghost" data-afx>إلغاء</button></div></form>`; }
 function collectJl(){ if(state.af&&$("#af-desc")) state.af.pre=Object.assign(state.af.pre||{},{date:$("#af-date").value,desc:$("#af-desc").value}); if(!state.jl) return; state.jl=state.jl.map((l,i)=>({acc:$("#jl-acc-"+i)?.value||l.acc,dr:$("#jl-dr-"+i)?.value??l.dr,cr:$("#jl-cr-"+i)?.value??l.cr,cc:$("#jl-cc-"+i)?.value??l.cc})); }
 function viewAcct(s){
+  const gate=Fin.gate(); if(gate) return gate;
   const A=state.org.acct, t=state.acT||"rcv", del=(k,id)=>state.confirmAc===k+":"+id?`<button class="btn sm danger" data-acdel2="${k}:${esc(id)}">تأكيد الحذف</button>`:`<button class="btn sm ghost danger" data-acdel="${k}:${esc(id)}">حذف</button>`;
   const tabs=[["rcv","سندات القبض"],["pay","سندات الصرف"],["cus","العهد"],["jr","القيود اليومية"],["tb","ميزان المراجعة"]];
   const add=t!=="tb"&&!state.af?`<button class="btn primary" data-afnew="${t}">+ ${({rcv:"سند قبض",pay:"سند صرف",cus:"صرف عهدة",jr:"قيد يدوي"})[t]}</button>`:"";
@@ -71,22 +72,21 @@ function viewAcct(s){
   return `<div class="erp-sec"><div class="head-row" style="margin:0"><h2 style="font-size:22px">المحاسبة</h2><div class="chips"><button class="btn" data-xlsx="acct">تصدير الدفاتر (Excel)</button>${add}</div></div>
     <div class="steps sub">${tabs.map(([k,l])=>`<button type="button" data-act="${k}" aria-current="${t===k}">${l}</button>`).join("")}</div>${form}${body}</div>`; }
 async function saveAcctForm(f){
-  const s=mySite(), kind=f.dataset.kind, A=state.org.acct, af=state.af||{}, g=id=>($("#"+id)?.value||"").trim(), amt=Number(g("af-amt"));
+  const kind=f.dataset.kind, af=state.af||{}, g=id=>($("#"+id)?.value||"").trim(), amt=Number(g("af-amt"));
+  const fields={date:"af-date",party:"af-party",amount:"af-amt",cat:"af-cat",method:"af-m",project:"af-pj",campaign:"af-cp",cc:"af-cc",note:"af-note",desc:"af-desc"};
   if(kind==="jr"){ collectJl(); const lines=state.jl.map(l=>({acc:l.acc,dr:Number(l.dr)||0,cr:Number(l.cr)||0,cc:l.cc||""})).filter(l=>l.dr||l.cr);
     const td=lines.reduce((a,l)=>a+l.dr,0), tc=lines.reduce((a,l)=>a+l.cr,0);
     if(lines.length<2||Math.abs(td-tc)>0.004||!td){ toast("القيد يجب أن يكون متوازناً: مجموع المدين = مجموع الدائن"); return; }
-    const rec={date:g("af-date"),desc:g("af-desc"),lines,by:meId(),updatedAt:nowIso()};
-    if(af.id) Object.assign(A.journal.find(x=>x.id===af.id),rec); else A.journal.push(Object.assign({id:rid(),no:nextNo(A.journal),at:nowIso()},rec));
-    state.jl=null; state.af=null; if(await saveOrg(`${af.id?"تعديل":"إضافة"} قيد يومية: ${rec.desc} (${sar(td)})`)) toast("حُفظ القيد"); render(); return; }
+    const rec=await Fin.run(()=>Fin.saveVoucher("jr",af.id,{date:g("af-date"),desc:g("af-desc"),lines}),{form:f,fields});
+    if(!rec) return;
+    state.jl=null; state.af=null; toast("حُفظ القيد"); render(); return; }
   if(!(amt>0)){ toast("اكتب مبلغاً صحيحاً"); return; }
-  const base={date:g("af-date"),party:g("af-party"),amount:amt,method:g("af-m"),note:g("af-note"),by:meId(),updatedAt:nowIso()};
-  let list, label;
-  if(kind==="rcv"){ list=A.receipts; Object.assign(base,{cat:g("af-cat"),project:g("af-pj"),campaign:g("af-cp")}); label="سند قبض"; }
-  if(kind==="pay"){ list=A.payments; Object.assign(base,{cat:g("af-cat"),cc:g("af-cc")}); label="سند صرف"; }
-  if(kind==="cus"){ list=A.custody; Object.assign(base,{cc:g("af-cc")}); label="عهدة"; }
-  let rec; if(af.id){ rec=list.find(x=>x.id===af.id); Object.assign(rec,base); } else { rec=Object.assign({id:rid(),no:nextNo(list),at:nowIso(),settles:kind==="cus"?[]:undefined},base); list.push(rec); }
-  if(af.reqId){ const r=state.org.reqs.find(x=>x.id===af.reqId); if(r){ rec.reqNo=r.no; r.status="paid"; r.payNo="ص-"+rec.no; r.updatedAt=nowIso(); r.trail=(r.trail||[]).concat([{at:nowIso(),by:meId(),a:"صرف الطلب بسند صرف ص-"+rec.no}]); } }
-  syncTx(); const chId=af.chId; state.af=null;
-  if(await saveOrg(`${af.id?"تعديل":"إصدار"} ${label} رقم ${rec.no}: ${rec.party} (${sar(rec.amount)})`)){ toast(`حُفظ ${label} رقم ${rec.no}`);
-    if(chId){ const it=clone(state.chan.find(x=>x.id===chId)||{}); if(it.id){ it.status="paid"; it.ref="عهدة ع-"+rec.no; it.trail=(it.trail||[]).concat([{at:nowIso(),by:meId(),a:"صرف العهدة برقم ع-"+rec.no}]); await upsertChan(it); } } }
+  const data={date:g("af-date"),party:g("af-party"),amount:amt,method:g("af-m"),note:g("af-note")};
+  if(kind==="rcv") Object.assign(data,{cat:g("af-cat"),project:g("af-pj"),campaign:g("af-cp")});
+  if(kind==="pay") Object.assign(data,{cat:g("af-cat"),cc:g("af-cc")});
+  if(kind==="cus") Object.assign(data,{cc:g("af-cc")});
+  const rec=await Fin.run(()=>Fin.saveVoucher(kind,af.id,data,{reqId:af.reqId}),{form:f,fields});
+  if(!rec) return;
+  const chId=af.chId; state.af=null; toast(`حُفظ ${FIN_NAME[kind]} رقم ${rec.no}`);
+  if(chId){ const it=clone(state.chan.find(x=>x.id===chId)||{}); if(it.id){ it.status="paid"; it.ref="عهدة ع-"+rec.no; it.trail=(it.trail||[]).concat([{at:nowIso(),by:meId(),a:"صرف العهدة برقم ع-"+rec.no}]); await upsertChan(it); } }
   render(); }

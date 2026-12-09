@@ -26,7 +26,8 @@ function topOrgDoc(snap,s){ const team=s.team||[], okRole=id=>{ const r=id===s._
   return snap.docs.map(x=>Object.assign({_id:x.id},x.data())).filter(d=>okRole(d._id)&&d.enc&&d.enc.kid===orgKid).sort((a,b)=>(b.at||"").localeCompare(a.at||""))[0]||null; }
 async function saveOrg(label){
   if(label){ state.org.log.unshift({id:rid(),at:nowIso(),by:actorId(),role:myRole()||"",a:label}); if(state.org.log.length>500) state.org.log.length=500; }
-  if(isDemoish()) return true;
+  if(API.enabled) return OrgApi.save(label);
+  if(isDemoish()){ previewSave(); return true; }
   const s=mySite(); if(!s) return false;
   if(!state.erpLoaded){ toast("انتظر حتى يكتمل تحميل بيانات الجمعية"); return false; }
   if(!(await loadOrgKey(s))){ toast("صلاحيتك بانتظار التفعيل من مالك الجمعية أو مديرها"); return false; }

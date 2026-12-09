@@ -31,7 +31,9 @@ async function writeStaffChan(){
     projects.forEach(p=>plans[p]=(state.org.plans||{})[p]||[]); chans[pm]=await encWith(k.key,k.kid,{items,plans,projects}); }
   try{ await db.doc("pchan/"+state.uid).set({org:s._id,at:nowIso(),chans}); apiOk(); return true; }catch(_){ apiFail(); return false; } }
 async function upsertChan(it){
-  it.updatedAt=nowIso(); const i=state.chan.findIndex(x=>x.id===it.id); if(i>=0) state.chan[i]=it; else state.chan.push(it);
+  it.updatedAt=nowIso();
+  if(API.enabled){ try{ await OrgApi.upsertChan(it); return true; }catch(e){ toast(e&&e.message||"تعذّر الإرسال، حاول مرة أخرى"); if(e&&(e.status===409||e.status===404)) OrgApi.tick(); return false; } }
+  const i=state.chan.findIndex(x=>x.id===it.id); if(i>=0) state.chan[i]=it; else state.chan.push(it);
   if(isDemoish()) return true; const s=mySite();
   try{ if(roleIn(s)==="pm"){ const key=await loadMyCk(s); if(!key){ toast("قناتك بانتظار التفعيل"); return false; }
       state.chanMine=(state.chanMine||[]).filter(x=>x.id!==it.id).concat([it]).slice(-200);

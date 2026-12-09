@@ -1,6 +1,7 @@
 /* رواق · src/erp/requests.js — المالك: الشخص الثاني */
 /* ---------- disbursement requests ---------- */
 function viewReqs(s){
+  const gate=Fin.gate(); if(gate) return gate;
   const all=state.org.reqs||[], payer=can("pay"), mine=all.filter(r=>r.by===meId()), list=payer?all:mine;
   const cust=state.chan.filter(x=>x.type==="custody"&&x.status==="ap2"); wantNames(list.map(r=>r.by).concat(cust.map(x=>x.by)));
   const form=state.reqForm?`<form class="erp-form" data-ops="req"><h3>طلب صرف جديد</h3>
@@ -23,10 +24,10 @@ function viewReqs(s){
     ${payer&&cust.length?`<div class="boxed"><h3>عهد مدراء المشاريع المعتمدة بانتظار الصرف</h3>${cust.map(x=>`<div class="sec-title" style="padding:8px 0;border-top:1px solid var(--line)"><span>${esc(x.title||"عهدة")} · ${esc(x.project)} · ${esc(nameOf(x.by))} · <b class="num">${sar(x.amount)}</b></span><button class="btn sm primary" data-chact="pay" data-chid="${esc(x.id)}">صرف العهدة</button></div>`).join("")}</div>`:""}
     ${list.length?list.slice(0,40).map(row).join(""):`<div class="empty"><p>${payer?"لا توجد طلبات صرف بعد.":"لم ترفع طلبات صرف بعد."}</p></div>`}</div>`; }
 async function reqAct(act,id){
-  const r=(state.org.reqs||[]).find(x=>x.id===id); if(!r) return; const tr=(a,note)=>{ r.trail=(r.trail||[]).concat([{at:nowIso(),by:meId(),a,note:note||""}]); r.updatedAt=nowIso(); };
+  const r=(state.org.reqs||[]).find(x=>x.id===id); if(!r) return; 
   if(act==="ret"||act==="rej"){ state.rqNote=id; state.rqNoteAct=act; render(); const n=$("#rq-note"); n&&n.focus(); return; }
   if(act==="pay"){ state.af={kind:"pay",pre:{party:nameOf(r.by),amount:r.amount,cat:r.cat,cc:r.cc,note:"طلب صرف "+r.no},reqId:r.id}; render(); return; }
-  if(act==="ok"){ r.status="approved"; tr("اعتمد الطلب"); }
-  if(act==="ret2"||act==="rej2"){ const note=($("#rq-note")?.value||"").trim(); if(!note){ toast("اكتب الملاحظة"); return; } r.status=act==="ret2"?"returned":"rejected"; tr(act==="ret2"?"أعاد الطلب للاستكمال":"رفض الطلب",note); state.rqNote=null; }
-  if(act==="resub"){ r.status="submitted"; tr("أعاد إرسال الطلب"); }
-  if(await saveOrg(`طلب صرف رقم ${r.no}: ${r.trail.slice(-1)[0].a}`)) toast("تم"); render(); }
+  let note="";
+  if(act==="ret2"||act==="rej2"){ note=($("#rq-note")?.value||"").trim(); if(!note){ toast("اكتب الملاحظة"); return; } }
+  if(!REQ_ACTIONS[act]) return;
+  if(await Fin.run(()=>Fin.reqAction(id,act,note))){ if(note) state.rqNote=null; toast("تم"); } render(); }

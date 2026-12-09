@@ -117,7 +117,7 @@ function viewEditor(){
    <button class="btn primary" id="save" style="margin-inline-start:auto">${saveLabel()}</button>
    ${Object.keys(state.errors).length?`<span class="err" style="flex-basis:100%">راجع الحقول المعلَّمة في خطوة «${STEPS[Math.min(...Object.keys(state.errors).map(k=>STEP_OF[k]??1))]}».</span>`:""}</div></div>
    <div class="preview-wrap"><div class="devices"><p class="muted" style="font-size:13px">معاينة مباشرة</p><div class="chips"><button type="button" class="btn sm ${state.device==="desktop"?"primary":""}" data-device="desktop">سطح المكتب</button><button type="button" class="btn sm ${state.device==="mobile"?"primary":""}" data-device="mobile">جوال</button></div></div>
-   <div id="preview" class="${state.device==="mobile"?"device-mobile":""}">${renderSite(state.draft,state.previewTab,{preview:true})}</div></div></div>`;
+   <div id="preview" tabindex="0" aria-label="معاينة الموقع، قابلة للتمرير" class="${state.device==="mobile"?"device-mobile":""}">${renderSite(state.draft,state.previewTab,{preview:true})}</div></div></div>`;
 }
 /* ---------- news gallery in the editor ---------- */
 function gal(label,path){ const arr=getP(state.draft,path)||[], id="g-"+path.replace(/\./g,"-"), busy=state.uploading[path];

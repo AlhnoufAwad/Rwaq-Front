@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "npm run check && vite build",
     "preview": "vite preview",
-    "check": "node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "mock-api": "node tools/mock-api.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.0"
